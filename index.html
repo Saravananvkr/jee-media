@@ -557,11 +557,11 @@
               <div id="formError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3.5 py-2.5"></div>
 
               <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" class="px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-studio-950 font-bold text-sm transition-colors inline-flex items-center gap-2">
+                <button id="submitInquiryBtn" type="submit" class="px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-studio-950 font-bold text-sm transition-colors inline-flex items-center gap-2 disabled:opacity-60">
                   <i data-lucide="send" class="w-4 h-4"></i>
-                  <span>Prepare Inquiry Summary</span>
+                  <span id="submitInquiryText">Submit Enquiry</span>
                 </button>
-                <span class="text-xs text-slate-400">Static site mode: generates a copy-ready brief for WhatsApp or email.</span>
+                <span id="submitHint" class="text-xs text-slate-400">Instant confirmation &mdash; notifies Jee Media directly via email.</span>
               </div>
             </form>
 
@@ -688,6 +688,9 @@ git push -u origin main</pre>
 
   <script>
     (function () {
+      // Paste your deployed Google Apps Script Web App URL below to save enquiries to Google Sheets & email jeemedia495@gmail.com
+      const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxV8OCXXVNUDfxLdxQeMj2b_lg5zgxbVYGPAOdWBac35A1F_kcDXBn1zqRU-L9QJz67Mg/exec';
+
       const SHOWCASE_ITEMS = [
         {
           id: 'cable-promo',
@@ -1066,8 +1069,8 @@ git push -u origin main</pre>
         showToast('Pre-filled inquiry from showcase.');
       });
 
-      // Inquiry Form submit
-      document.getElementById('inquiryForm').addEventListener('submit', (e) => {
+      // Inquiry Form submit (supports Google Sheets + Apps Script auto-save & email, plus instant WhatsApp/Email fallback)
+      document.getElementById('inquiryForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = document.getElementById('clientName').value.trim();
         const phone = document.getElementById('clientPhone').value.trim();
@@ -1075,6 +1078,8 @@ git push -u origin main</pre>
         const service = document.getElementById('clientService').value;
         const brief = document.getElementById('clientBrief').value.trim();
         const errEl = document.getElementById('formError');
+        const submitBtn = document.getElementById('submitInquiryBtn');
+        const submitText = document.getElementById('submitInquiryText');
 
         if (!name || !phone || !brief) {
           errEl.textContent = 'Please fill in your name, phone/WhatsApp number, and project details.';
@@ -1097,7 +1102,35 @@ git push -u origin main</pre>
         document.getElementById('waInquiryLink').href = 'https://wa.me/919965112346?text=' + encodeURIComponent(summary);
         document.getElementById('mailInquiryLink').href = 'mailto:jeemedia495@gmail.com?subject=' + encodeURIComponent('Jee Media Inquiry: ' + service) + '&body=' + encodeURIComponent(summary);
         document.getElementById('inquiryOutput').classList.remove('hidden');
-        showToast('Inquiry summary ready to send via WhatsApp, Email, or copy!');
+
+        const hasBackend = APPS_SCRIPT_URL && APPS_SCRIPT_URL.startsWith('https://script.google.com/');
+        if (hasBackend) {
+          submitBtn.disabled = true;
+          submitText.textContent = 'Sending...';
+          try {
+            await fetch(APPS_SCRIPT_URL, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                name,
+                phone,
+                business,
+                service,
+                brief,
+                submittedAt: new Date().toISOString()
+              })
+            });
+            showToast('Enquiry saved & emailed to Jee Media!');
+          } catch (err) {
+            showToast('Could not reach backend — use WhatsApp or Email below.');
+          } finally {
+            submitBtn.disabled = false;
+            submitText.textContent = 'Submit Enquiry';
+          }
+        } else {
+          showToast('Enquiry prepared! Add your Apps Script URL to auto-save & email.');
+        }
       });
 
       document.getElementById('copyInquiryBtn').addEventListener('click', () => {
